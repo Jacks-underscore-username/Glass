@@ -1,54 +1,55 @@
 // The website here is just for dev reasons, and is not needed for Glass at all
 
-import Color from "./Color/Color.js";
-import { Glass } from "./Glass.js";
+import Color from './Color/Color.js'
+import { Glass } from './Glass.js'
 
-const canvas = /** @type {HTMLCanvasElement} */ (
-  document.getElementById("canvas")
-);
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('canvas'))
 
-const glass = new Glass(canvas);
+const glass = new Glass(canvas)
 
-//glass.showBounds = true;
-//glass.showAreas = true;
-//glass.showAreasOptions.hitCountForMaxColor = 2;
-
-const rectSprite = glass.createSprite(
-  glass.rect,
-  { x: 0, y: 0, width: 100, height: 100, coordinateMode: "center" },
-  {
-    onClick: () => {
-      rectSprite.shapeDefinition.rotation = 0;
-    },
-    color: "#0f0",
-    layer: -1,
-  },
-);
-
-const arcSprite = glass.createSprite(
-  glass.arc,
-  { x: 0, y: 0, radius: 10 },
-  {
-    color: "#fff",
-    onClick: () => {
-      arcSprite.shapeDefinition.radius = 10;
-    },
-    layer: 1,
-  },
-);
-
-glass.on("beforeRender", () => {
-  if (rectSprite.shapeDefinition.rotation === undefined)
-    rectSprite.shapeDefinition.rotation = 0;
-  else rectSprite.shapeDefinition.rotation++;
-  if (rectSprite.shapeDefinition.rotation >= 90) {
-    console.log(rectSprite.options);
-    if (typeof rectSprite.options.color !== "string")
-      return rectSprite.remove();
-    const color = Color.fromHex(rectSprite.options.color);
-    color.hue += 50;
-    rectSprite.options.color = color.hex;
-    rectSprite.shapeDefinition.rotation = 0;
-    arcSprite.shapeDefinition.radius += 5;
-  }
-});
+glass.showBounds = true
+glass.showAreas = true
+glass.showAreasOptions.hitCountForMaxColor = 2
+glass.on('beforeRender', () => {
+  //  glass.rect({ x: -100, y: -100, width: 250, height: 250 }, { color: '#000', debug: { hideArea: true } })
+  //  glass.rect({ x: 0, y: 0, width: 50, height: 50 }, { color: '#666', debug: { hideBounds: true } })
+  //  glass.text(
+  //    {
+  //      x: 0,
+  //      y: 0,
+  //      size: 5,
+  //      text: 'A very long piece of text that needs more then one line.',
+  //      maxWidth: 50,
+  //      maxHeight: 50
+  //    },
+  //    '#fff'
+  //  )
+  for (let x = 0; x < 3; x++)
+    for (let y = 0; y < 3; y++) {
+      const alignment = /** @type {'left' | 'center' | 'right' } */ (['left', 'center', 'right'][x])
+      const baseline = /** @type {'top' | 'middle' | 'bottom'} */ (['top', 'middle', 'bottom'][y])
+      glass.rect(
+        {
+          x: x * 100,
+          y: y * 100,
+          width: 50,
+          height: 50
+        },
+        { color: '#666', debug: { hideBounds: true } }
+      )
+      glass.text(
+        {
+          x: x * 100,
+          y: y * 100,
+          text: `This text has an alignment of "${alignment}" and a baseline of "${baseline}".`,
+          size: 7,
+          alignment,
+          baseline,
+          maxWidth: 50,
+          maxHeight: 50,
+          rotation: (0 * (((Date.now() / 1000) * 360) / 5)) % 360
+        },
+        '#fff'
+      )
+    }
+})

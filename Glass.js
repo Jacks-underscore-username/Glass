@@ -5,6 +5,10 @@ import Color from './Color/Color.js'
  *
  * @typedef {string | GlassColorGradient | CanvasGradient} GlassColor
  *
+ * @typedef {object} GlassEntryDebug
+ * @property {boolean} [hideBounds]
+ * @property {boolean} [hideArea]
+ *
  * @typedef {object} GlassEntryBase
  *
  * @property {(scale:number)=>any} scale
@@ -27,6 +31,8 @@ import Color from './Color/Color.js'
  * @property {number} x
  * @property {number} y
  * @property {number} rotation
+ *
+ * @property {GlassEntryDebug} [debug]
  *
  *
  * @typedef {object} GlassEntryBaseMouse
@@ -75,6 +81,7 @@ import Color from './Color/Color.js'
  * @property {'left' | 'center' | 'right'} alignment
  * @property {string} font
  * @property {number} [maxWidth]
+ * @property {number} [maxHeight]
  *
  *
  * @typedef {GlassEntryBase & GlassEntryTextArgs} GlassEntryText
@@ -150,6 +157,7 @@ import Color from './Color/Color.js'
  * @property {number} [shadowOffsetX] Defaults to `0`. TODO
  * @property {number} [shadowOffsetY] Defaults to `0`. TODO
  * @property {number} [layer] The layer used for rendering order and click events, larger numbers are added last, and so are rendered on top and are the first to be clicked.
+ * @property {GlassEntryDebug} [debug]
  *
  *
  * @typedef {GlassDrawCallOptionsBase} GlassDrawCallOptionsNoMouse
@@ -202,6 +210,16 @@ const fillDefaultOptions = (glass, options) => {
  * @returns {entry is GlassEntry & { hasPoint: (x: number, y: number) => boolean, onClick: () => any }}
  */
 const isClickableEntry = entry => entry.mouseMode !== 'ignore' && typeof entry.hasPoint === 'function'
+
+/**
+ * @returns {Bounds}
+ */
+const createBounds = () => ({
+  minX: Number.POSITIVE_INFINITY,
+  minY: Number.POSITIVE_INFINITY,
+  maxX: Number.NEGATIVE_INFINITY,
+  maxY: Number.NEGATIVE_INFINITY
+})
 
 /**
  * @param {Glass} glass
@@ -559,7 +577,6 @@ export class Glass {
     const toStack = [...this._lastRender.renderStack].sort(() => -1)
     while (toStack.length) {
       const layer = toStack.reduce((prev, entry) => Math.max(prev, entry.layer ?? 0), -Infinity)
-      console.log(layer, toStack)
       for (let i = 0; i < toStack.length; i++) {
         const entry = toStack[i]
         if ((entry.layer ?? 0) === layer) {
@@ -832,6 +849,7 @@ export class Glass {
         ctx.strokeStyle = this.showBoundsOptions.color.hex
         ctx.lineWidth = this.showBoundsOptions.lineWidth
         for (const entry of renderStack) {
+          if (entry.debug?.hideBounds) continue
           ctx.beginPath()
           ctx.rect(
             entry.bounds.minX,
@@ -1386,6 +1404,7 @@ export class Glass {
    * @param {number} shapeDefinition.size
    * @param {number} [shapeDefinition.rotation] In degrees, clockwise with `0` being up, defaults to `0`.
    * @param {number} [shapeDefinition.maxWidth] Defaults to none.
+   * @param {number} [shapeDefinition.maxHeight] When used with maxWidth the text will try to fit in the box defined with x, y, maxWidth, and maxHeight.
    * @param {GlassDrawCallOptionsNoMouse | GlassColor} options
    * @param {any} [tags]
    * @return {GlassEntryText}
@@ -1401,6 +1420,63 @@ export class Glass {
     shapeDefinition.font = shapeDefinition.font ?? 'Arial'
     shapeDefinition.rotation = shapeDefinition.rotation ?? 0
     this.ctx.font = `${shapeDefinition.size}px ${shapeDefinition.font}`
+
+    if (shapeDefinition.maxHeight && shapeDefinition.maxWidth === 0)
+      throw new Error('Setting maxHeight without maxWidth does nothing.')
+
+    /** @type {Bounds | undefined} */
+    let bounds
+
+    /** @type {string[]} */
+    const lines = []
+    if (shapeDefinition.maxWidth && shapeDefinition.maxHeight) {
+      bounds = createBounds()
+      bounds.minX = 0
+      bounds.minY = 0
+
+      const words = shapeDefinition.text.split(' ')
+      let current = ''
+      let loops = 0
+      while (loops < 1_000) {
+        loops++
+
+        const next = current.length ? `${current} ${words[0]}` : words[0]
+        const width = this.ctx.measureText(next).width
+        if (width > shapeDefinition.maxWidth) {
+          if (current.length) {
+            lines.push(current)
+            bounds.maxX = Math.max(bounds.maxX, this.ctx.measureText(current).width)
+            current = ''
+          }
+        } else {
+          words.splice(0, 1)
+          current = next
+
+          if (!words.length) {
+            lines.push(current)
+            bounds.maxX = Math.max(bounds.maxX, width)
+            break
+          }
+        }
+      }
+      if (loops === 1_000) throw new Error('Was not able to fit text.')
+
+      bounds.maxY = lines.length * shapeDefinition.size
+
+      shiftBounds(
+        shapeDefinition.x,
+        shapeDefinition.y +
+          {
+            top: 0,
+            middle: (shapeDefinition.maxHeight - lines.length * shapeDefinition.size) / 2,
+            bottom: shapeDefinition.maxHeight - lines.length * shapeDefinition.size
+          }[shapeDefinition.baseline],
+        bounds
+      )
+
+      bounds = rotateBounds(shapeDefinition.x, shapeDefinition.y, bounds, shapeDefinition.rotation)
+    }
+
     /** @type {GlassEntryText} */
     const entry = {
       type: 'text',
@@ -1414,6 +1490,8 @@ export class Glass {
       lineWidth: options.lineWidth,
       tags,
       bounds: (() => {
+        if (bounds) return bounds
+
         let minX = shapeDefinition.x - options.lineWidth / 2
         let minY = shapeDefinition.y - options.lineWidth / 2
         const width = Math.min(
@@ -1447,6 +1525,7 @@ export class Glass {
         this.size *= scale
         this.lineWidth *= scale
         if (this.maxWidth) this.maxWidth *= scale
+        if (this.maxHeight) this.maxHeight *= scale
         scaleBounds(scale, this.bounds)
         if (options.shadowBlur) options.shadowBlur *= scale
       },
@@ -1469,13 +1548,35 @@ export class Glass {
           ctx.rotate((this.rotation * Math.PI) / 180)
           ctx.translate(-this.x, -this.y)
         }
-        ctx.textAlign = this.alignment
-        ctx.textBaseline = this.baseline
         const font = `${this.size}px ${this.font}`
         ctx.font = font
-        ctxClose(instance, ctx, this, true)
-        if (this.lineWidth) ctx.strokeText(this.text, this.x, this.y, this.maxWidth)
-        else ctx.fillText(this.text, this.x, this.y, this.maxWidth)
+        ctx.textAlign = this.alignment
+        ctx.textBaseline = this.baseline
+        if (this.maxWidth && this.maxHeight) {
+          const minX = this.x
+          const minY = this.y
+          const maxX = this.x + this.maxWidth
+          const maxY = this.y + this.maxHeight
+
+          let x = { left: minX, center: minX + (maxX - minX) / 2, right: maxX }[this.alignment]
+          let y = {
+            top: minY,
+            middle: minY + (maxY - (lines.length - 1) * this.size - minY) / 2,
+            bottom: maxY - (lines.length - 1) * this.size
+          }[this.baseline]
+
+          for (const line of lines) {
+            ctxClose(instance, ctx, this, true)
+            if (this.lineWidth) ctx.strokeText(line, x, y)
+            else ctx.fillText(line, x, y)
+
+            y += this.size
+          }
+        } else {
+          ctxClose(instance, ctx, this, true)
+          if (this.lineWidth) ctx.strokeText(this.text, this.x, this.y, this.maxWidth)
+          else ctx.fillText(this.text, this.x, this.y, this.maxWidth)
+        }
         if (this.rotation) ctx.restore()
       }
     }
@@ -1672,6 +1773,7 @@ export class Glass {
    * @param {number} shapeDefinition.y2
    * @param {GlassDrawCallOptions & { lineWidth: number }} options
    * @param {any} [tags]
+   * @returns {GlassEntryLine}
    */
   line(shapeDefinition, options, ...tags) {
     const instance = this
