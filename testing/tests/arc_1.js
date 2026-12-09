@@ -1,8 +1,7 @@
 import { Glass } from "../../Glass.js";
 
-export default /** @param {HTMLCanvasElement} canvas; @returns {Promise<void>} */ (
-  canvas,
-) =>
+/** @type {import("../run.js").TestFunc} */
+export default (canvas) =>
   new Promise((resolve) => {
     const glass = new Glass(canvas);
 

@@ -4,6 +4,10 @@ const bun = require('bun')
 const path = require('node:path')
 const fs = require('node:fs')
 
+/**
+ * @typedef {(canvas: HTMLCanvasElement) => Promise<void | { passed: true } | { passed: false, message: string }>} TestFunc
+ */
+
 const COLORS = {
   black: '\x1b[30m',
   red: '\x1b[31m',
@@ -40,16 +44,24 @@ const runTest = name =>
         if (url.pathname === '/test.js') return new Response(Bun.file(path.resolve(__dirname, 'tests', `${name}.js`)))
         if (url.pathname === '/result') {
           const result = await req.text()
-          const base64Data = result.replace(/^data:image\/(png|jpeg|webp);base64,/, '')
-          const imageFormat = result.match(/^data:image\/(png|jpeg|webp);base64,/)?.[1]
+          let json
+          try {
+            json = JSON.parse(result)
+          } catch (_error) {}
+          const rawImage = json ? json.image : result
+          const base64Data = rawImage.replace(/^data:image\/(png|jpeg|webp);base64,/, '')
+          const imageFormat = rawImage.match(/^data:image\/(png|jpeg|webp);base64,/)?.[1]
           const binaryData = Buffer.from(base64Data, 'base64')
           const filename = `${name}.${imageFormat}`
           if (!fs.existsSync(path.join(__dirname, 'test_target_results')))
             fs.mkdirSync(path.join(__dirname, 'test_target_results'))
           const isFirstRun = !fs.existsSync(path.join(__dirname, 'test_target_results', filename))
           const success =
-            isFirstRun ||
-            fs.readFileSync(path.join(__dirname, 'test_target_results', filename)).toString() === binaryData.toString()
+            json && json.passed !== undefined
+              ? json.passed
+              : isFirstRun ||
+                fs.readFileSync(path.join(__dirname, 'test_target_results', filename)).toString() ===
+                  binaryData.toString()
           if (!success) {
             if (!fs.existsSync(path.join(__dirname, 'failed_test_compares')))
               fs.mkdirSync(path.join(__dirname, 'failed_test_compares'))
@@ -79,6 +91,7 @@ const runTest = name =>
             }
             fs.writeFileSync(path.join(__dirname, 'failed_test_compares', filename), PNG.sync.write(diff))
             fs.writeFileSync(path.join(__dirname, 'failed_test_results', filename), binaryData)
+            if (json) fs.writeFileSync(path.join(__dirname, 'failed_test_results', `${name}.txt`), json.message)
           }
           if (isFirstRun) fs.writeFileSync(path.join(__dirname, 'test_target_results', filename), binaryData)
 
@@ -129,9 +142,15 @@ const runTests = async () => {
   shouldRunTests = false
   isRunningTests = true
   if (fs.existsSync(path.join(__dirname, 'failed_test_compares')))
-    fs.rmSync(path.join(__dirname, 'failed_test_compares'), { recursive: true, force: true })
+    fs.rmSync(path.join(__dirname, 'failed_test_compares'), {
+      recursive: true,
+      force: true
+    })
   if (fs.existsSync(path.join(__dirname, 'failed_test_results')))
-    fs.rmSync(path.join(__dirname, 'failed_test_results'), { recursive: true, force: true })
+    fs.rmSync(path.join(__dirname, 'failed_test_results'), {
+      recursive: true,
+      force: true
+    })
   const tests = fs.readdirSync(path.join(__dirname, 'tests')).map(file => file.split('.')[0])
   let oldRemovedCount = 0
   if (fs.existsSync(path.join(__dirname, 'test_target_results')))
