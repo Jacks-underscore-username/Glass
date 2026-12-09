@@ -28,10 +28,11 @@ const runTest = name =>
     const browser = await puppeteer.launch({
       channel: 'chrome',
       executablePath: `${process.env['BROWSER_PATH']}/chromium`
+      //      headless: false
     })
 
     const server = bun.serve({
-      port: 3000,
+      port: 0,
       async fetch(req) {
         const url = new URL(req.url)
 
@@ -141,6 +142,7 @@ const runTests = async () => {
   process.stdout.write('\x1b[2J\x1b[H')
   shouldRunTests = false
   isRunningTests = true
+
   if (fs.existsSync(path.join(__dirname, 'failed_test_compares')))
     fs.rmSync(path.join(__dirname, 'failed_test_compares'), {
       recursive: true,
@@ -159,22 +161,34 @@ const runTests = async () => {
         fs.rmSync(path.join(__dirname, 'test_target_results', `${target}.png`))
         oldRemovedCount++
       }
-  if (oldRemovedCount)
-    console.log(`${COLORS.yellow}Removed ${oldRemovedCount} old test${oldRemovedCount === 1 ? '' : 's'}`)
-  console.log(`${COLORS.green}Running ${tests.length} test${tests.length === 1 ? '' : 's'}...`)
+
   /** @type {Object<string, boolean>} */
   const results = {}
   const allStartTime = Date.now()
-  let index = 0
-  for await (const name of tests) {
-    const start = Date.now()
-    const result = await runTest(name)
-    results[name] = result
-    console.log(
-      `${result ? COLORS.green : COLORS.red} * (${index + 1}/${tests.length}) test "${name}" ${result ? 'passed' : 'failed'} in ${Date.now() - start} ms`
-    )
-    index++
+  /** @type {Object<string, boolean>} */
+  const progress = {}
+  const updateProgress = () => {
+    console.clear()
+    if (oldRemovedCount)
+      console.log(`${COLORS.yellow}Removed ${oldRemovedCount} old test${oldRemovedCount === 1 ? '' : 's'}`)
+    console.log(`${COLORS.green}Running ${tests.length} test${tests.length === 1 ? '' : 's'}...`)
+    for (const key of Object.keys(progress).sort()) {
+      console.log(
+        `${progress[key] ? (results[key] ? COLORS.green : COLORS.red) : COLORS.yellow} * ${key}: ${progress[key] ? (results[key] ? 'Passed' : 'Failed') : 'Running'}`
+      )
+    }
   }
+  await Promise.all(
+    tests.map(async name => {
+      progress[name] = false
+      updateProgress()
+
+      const result = await runTest(name)
+      results[name] = result
+      progress[name] = true
+      updateProgress()
+    })
+  )
   const successCount = Object.values(results).reduce((prev, bool) => prev + (bool ? 1 : 0), 0)
   const failCount = Object.values(results).reduce((prev, bool) => prev + (bool ? 0 : 1), 0)
   if (failCount)
