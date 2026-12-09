@@ -25,7 +25,7 @@ export default /** @param {HTMLCanvasElement} canvas; @returns {Promise<void>} *
               x: x * 100,
               y: y * 100,
               text: `This text has an alignment of "${alignment}" and a baseline of "${baseline}".`,
-              size: 7,
+              size: 10,
               alignment,
               baseline,
               maxWidth: 50,

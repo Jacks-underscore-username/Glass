@@ -1405,6 +1405,7 @@ export class Glass {
    * @param {number} [shapeDefinition.rotation] In degrees, clockwise with `0` being up, defaults to `0`.
    * @param {number} [shapeDefinition.maxWidth] Defaults to none.
    * @param {number} [shapeDefinition.maxHeight] When used with maxWidth the text will try to fit in the box defined with x, y, maxWidth, and maxHeight.
+   * @param {boolean} [shapeDefinition.allowWordSplitting] Only takes affect if maxWidth and maxHeight are defined, and the text cannot fit in the box at the given size.
    * @param {GlassDrawCallOptionsNoMouse | GlassColor} options
    * @param {any} [tags]
    * @return {GlassEntryText}
@@ -1434,37 +1435,58 @@ export class Glass {
       bounds.minX = 0
       bounds.minY = 0
 
-      const words = shapeDefinition.text.split(' ')
+      let parts = shapeDefinition.text.split(' ')
       let current = ''
       let loops = 0
-      while (loops < 1_000) {
+      let canSplitWords = false
+      while (loops < 1_000_000) {
         loops++
 
-        const next = current.length ? `${current} ${words[0]}` : words[0]
-        const width = this.ctx.measureText(next).width
-        if (width > shapeDefinition.maxWidth) {
-          if (current.length) {
-            lines.push(current)
-            bounds.maxX = Math.max(bounds.maxX, this.ctx.measureText(current).width)
-            current = ''
-          }
+        let next
+        if (canSplitWords) next = current + parts[0]
+        else next = current.length ? `${current} ${parts[0]}` : parts[0]
+        let width = this.ctx.measureText(next).width
+        if (canSplitWords && parts.length > 1 && parts[1] !== ' ') width = this.ctx.measureText(next + '-').width
+        if (width > shapeDefinition.maxWidth && current.length) {
+          if (canSplitWords && current[current.length - 1] !== ' ' && parts[0] !== ' ') current += '-'
+          lines.push(current)
+          bounds.maxX = Math.max(bounds.maxX, this.ctx.measureText(current).width)
+          current = ''
         } else {
-          words.splice(0, 1)
+          parts.splice(0, 1)
           current = next
+          if (current === ' ') current = ''
 
-          if (!words.length) {
+          if (!parts.length) {
             lines.push(current)
             bounds.maxX = Math.max(bounds.maxX, width)
-            break
+
+            if (lines.length * shapeDefinition.size > shapeDefinition.maxHeight) {
+              if (canSplitWords || shapeDefinition.allowWordSplitting === false) {
+                shapeDefinition.size--
+                this.ctx.font = `${shapeDefinition.size}px ${shapeDefinition.font}`
+              }
+
+              if (shapeDefinition.allowWordSplitting !== false) canSplitWords = !canSplitWords
+              lines.splice(0)
+              current = ''
+              parts = shapeDefinition.text.split(canSplitWords ? '' : ' ')
+              bounds.maxX = Number.NEGATIVE_INFINITY
+            } else break
           }
         }
       }
-      if (loops === 1_000) throw new Error('Was not able to fit text.')
+      if (loops === 1_000_000) throw new Error('Was not able to fit text.')
 
       bounds.maxY = lines.length * shapeDefinition.size
 
       shiftBounds(
-        shapeDefinition.x,
+        shapeDefinition.x +
+          {
+            left: 0,
+            center: (shapeDefinition.maxWidth - bounds.maxX) / 2,
+            right: shapeDefinition.maxWidth - bounds.maxX
+          }[shapeDefinition.alignment],
         shapeDefinition.y +
           {
             top: 0,
