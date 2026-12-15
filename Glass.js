@@ -170,12 +170,30 @@ import Color from './Color/Color.js'
  *
  * @typedef {GlassDrawCallOptionsBase & GlassDrawCallOptionsMouseProps} GlassDrawCallOptions
  *
- *
- * @typedef {Glass['rect'] | Glass['arc'] | Glass['triangle'] | Glass['line'] | Glass['ellipse'] | Glass['text'] } SpriteAbleFunc
+ * @typedef {{rect:0,arc:0,triangle:0,line:0,ellipse:0,text:0}} SpriteAbleFuncNames
+ * @typedef {{ [key in keyof SpriteAbleFuncNames]: Glass[key] }} SpriteAbleFuncMap
+ * @typedef {SpriteAbleFuncMap[keyof SpriteAbleFuncMap]} SpriteAbleFunc
  */
 /**
  * @template {SpriteAbleFunc} F
  * @typedef {{ func: F, shapeDefinition: Parameters<F>[0], options: Exclude<Parameters<F>[1], GlassColor>, remove: () => void }} Sprite<F>
+ */
+/**
+ * @typedef {object} GlassPaneProps
+ * @property {'pane'} type
+ * @property {(GlassEntry | GlassPane)[]} entries
+ * @property {number} x
+ * @property {number} y
+ * @property {number} width
+ * @property {number} height
+ * @property {(ctx: CanvasRenderingContext2D) => void} render
+ * @property {Bounds} bounds
+ * @property {(x: number, y: number) => void} shift
+ * @property {(scale: number) => void} scale
+ * @property {(x: number, y: number) => boolean} containsPoint
+ * @property {() => Bounds[]} getAllBounds
+ *
+ * @typedef {GlassPaneProps & SpriteAbleFuncMap} GlassPane
  */
 
 /**
@@ -220,6 +238,17 @@ const createBounds = () => ({
   maxX: Number.NEGATIVE_INFINITY,
   maxY: Number.NEGATIVE_INFINITY
 })
+
+/** Modifies the bounds in place.
+ * @param {Bounds} bounds
+ * @param {Bounds} other
+ */
+const addBounds = (bounds, other) => {
+  bounds.minX = Math.min(bounds.minX, other.minX)
+  bounds.minY = Math.min(bounds.minY, other.minY)
+  bounds.maxX = Math.max(bounds.maxX, other.maxX)
+  bounds.maxY = Math.max(bounds.maxY, other.maxY)
+}
 
 /**
  * @param {Glass} glass
@@ -518,7 +547,7 @@ export class Glass {
   renderMode = 'auto'
 
   /**
-   * @typedef {'beforeRender' | 'beforeShift' | 'beforeScale' | 'afterScale' | 'afterRender' | 'resize'} GlassEvent
+   * @typedef {'beforeRender' | 'afterRender'} GlassEvent
    */
 
   /**
@@ -526,20 +555,13 @@ export class Glass {
    */
   _listeners = {
     beforeRender: [],
-    beforeShift: [],
-    beforeScale: [],
-    afterScale: [],
-    afterRender: [],
-    resize: []
+    afterRender: []
   }
 
   /**
    * Adds a callback to be run when the event of type is called, callbacks are run in the order they were added, use `off(type, listener)` to remove.
    * The types are as follows:
    * - `beforeRender`: Is the first thing to run in the render function, it is suggested you call most of draw calls here.
-   * - `beforeShift`: Runs right after, this can be used to change any entries added in the last event.
-   * - `beforeScale`: Runs after every entry has been scaled, but before they have been normalized to the canvas size.
-   * - `afterScale`: Is the last event to run before the actual rendering.
    * @param {GlassEvent} type
    * @param {(event:object|undefined)=>any} listener
    */
@@ -561,6 +583,112 @@ export class Glass {
 
   /** @type {GlassEntry[]} */
   _renderStack = []
+
+  /** @type {GlassPane[]} */
+  _panes = []
+
+  /**
+   * @template {SpriteAbleFunc} F
+   * @param {GlassPane} pane
+   * @param {F} func
+   * @returns {F}
+   */
+  _wrapSpriteAbleFuncForPane(pane, func) {
+    /**
+     * @param {Parameters<F>[0]} shapeDefinition
+     * @param {Exclude<Parameters<F>[1],GlassColor>} options
+     * @returns {ReturnType<F>}
+     */
+    const wrapped = (shapeDefinition, options) => {
+      const startLength = this._renderStack.length
+      // @ts-expect-error
+      const result = /** @type {ReturnType<F>} */ (func.bind(this)(shapeDefinition, options))
+      const addedEntries = this._renderStack.splice(startLength)
+      pane.entries.push(...addedEntries)
+      return result
+    }
+    // @ts-expect-error
+    return wrapped.bind(this)
+  }
+
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} width
+   * @param {number} height
+   * @returns {GlassPane}
+   */
+  createPane(x, y, width, height) {
+    /** @type {GlassPane} */
+    // @ts-expect-error
+    const pane = {
+      type: 'pane',
+      x,
+      y,
+      width,
+      height,
+      bounds: { minX: x, minY: y, maxX: x + width, maxY: y + height },
+      entries: [],
+      getAllBounds() {
+        return this.entries.flatMap(entry => {
+          if (entry.type === 'pane') return entry.getAllBounds()
+          const bounds = entry.bounds
+          console.log(bounds)
+          return bounds
+        })
+      },
+      containsPoint(x, y) {
+        return isPointInRect(x, y, this.x, this.y, this.width, this.height, 0, 'corner')
+      },
+      shift(x, y) {
+        this.x += x
+        this.y += y
+        shiftBounds(x, y, this.bounds)
+      },
+      scale(scale) {
+        this.x *= scale
+        this.y *= scale
+        this.width *= scale
+        this.height *= scale
+        scaleBounds(scale, this.bounds)
+      },
+      render(ctx) {
+        const bounds = createBounds()
+        for (const entry of this.entries) addBounds(bounds, entry.bounds)
+
+        const scale = Math.min(this.width / (bounds.maxX - bounds.minX), this.height / (bounds.maxY - bounds.minY))
+
+        for (const entry of this.entries) {
+          entry.shift(-bounds.minX, -bounds.minY)
+          entry.scale(scale)
+          entry.shift(this.x, this.y)
+          entry.render(ctx)
+        }
+        this.entries.splice(0)
+      }
+    }
+    for (const key of /** @type {(keyof SpriteAbleFuncNames)[]} */ ([
+      'rect',
+      'arc',
+      'ellipse',
+      'triangle',
+      'text',
+      'line'
+    ]) /** @ts-expect-error */)
+      pane[key] = this._wrapSpriteAbleFuncForPane(pane, this[key])
+    this.on('beforeRender', () => {
+      pane.x = x
+      pane.y = y
+      pane.width = width
+      pane.height = height
+      pane.bounds.minX = x
+      pane.bounds.minY = y
+      pane.bounds.maxX = x + width
+      pane.bounds.maxY = y + height
+    })
+    this._panes.push(pane)
+    return pane
+  }
 
   _lastSize = { width: 0, height: 0 }
 
@@ -627,6 +755,13 @@ export class Glass {
     targetCells: 10_000
   }
 
+  showPanes = false
+
+  showPanesOptions = {
+    color: Color.fromHex('f00'),
+    lineWidth: 2.5
+  }
+
   /** @type {'ignore'|'passthrough'|'consume'} ignore lets the click through without effect, `'passthrough'` lets the click through while still triggering click events, `'consume'` triggers click events and does not let the click through. */
   defaultMouseMode = 'consume'
 
@@ -654,16 +789,9 @@ export class Glass {
     }
 
     const renderStack = this._renderStack
+    const panes = this._panes
 
     if (canvas.width !== this._lastSize.width || canvas.height !== this._lastSize.height) {
-      for (const listener of this._listeners.resize)
-        listener({
-          canvas,
-          ctx,
-          renderStack,
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height
-        })
       this._lastSize.width = canvas.width
       this._lastSize.height = canvas.height
     }
@@ -678,7 +806,6 @@ export class Glass {
       })
 
     // If the renderStack is empty trying to render will crash…
-    // TODO: Find a better fix
     if (this._renderStack.length) {
       if (this.viewportMode === 'auto') {
         let minX = Number.POSITIVE_INFINITY
@@ -692,6 +819,13 @@ export class Glass {
           maxX = Math.max(maxX, bounds.maxX)
           maxY = Math.max(maxY, bounds.maxY)
         }
+        for (const pane of panes) {
+          const bounds = pane.bounds
+          minX = Math.min(minX, bounds.minX)
+          minY = Math.min(minY, bounds.minY)
+          maxX = Math.max(maxX, bounds.maxX)
+          maxY = Math.max(maxY, bounds.maxY)
+        }
         if (Number.isNaN(minX + minY + maxX + maxY)) throw new Error('Invalid bounds on renderstack item.')
         if (minX === Number.POSITIVE_INFINITY) minX = minY = maxX = maxY = 0
         this.viewportX = (minX + maxX) / 2
@@ -699,45 +833,17 @@ export class Glass {
         this.viewportWidth = maxX - minX
         this.viewportHeight = maxY - minY
       }
+
       renderStack.sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0))
       const scale = Math.min(canvas.width / this.viewportWidth, canvas.height / this.viewportHeight)
       const shiftX = this.viewportWidth / 2 - this.viewportX
       const shiftY = this.viewportHeight / 2 - this.viewportY
-      for (const listener of this._listeners.beforeShift)
-        listener({
-          canvas,
-          ctx,
-          renderStack,
-          scale,
-          shiftX,
-          shiftY,
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height
-        })
+
       for (const entry of renderStack) entry.shift(shiftX, shiftY)
-      for (const listener of this._listeners.beforeScale)
-        listener({
-          canvas,
-          ctx,
-          renderStack,
-          scale,
-          shiftX,
-          shiftY,
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height
-        })
+      for (const pane of panes) pane.shift(shiftX, shiftY)
+
       for (const entry of renderStack) entry.scale(scale)
-      for (const listener of this._listeners.afterScale)
-        listener({
-          canvas,
-          ctx,
-          renderStack,
-          scale,
-          shiftX,
-          shiftY,
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height
-        })
+      for (const pane of panes) pane.scale(scale)
 
       const offsetX = (canvas.width - this.viewportWidth * scale) / 2
       const offsetY = (canvas.height - this.viewportHeight * scale) / 2
@@ -778,6 +884,10 @@ export class Glass {
         }
         entry.shift(offsetX, offsetY)
         entry.render(ctx)
+      }
+      for (const pane of panes) {
+        pane.shift(offsetX, offsetY)
+        pane.render(ctx)
       }
       ctx.shadowBlur = 0
       ctx.fillStyle = this.outsideColor
@@ -857,6 +967,22 @@ export class Glass {
             entry.bounds.maxX - entry.bounds.minX,
             entry.bounds.maxY - entry.bounds.minY
           )
+          ctx.stroke()
+        }
+        for (const pane of panes)
+          for (const bounds of pane.getAllBounds()) {
+            ctx.beginPath()
+            ctx.rect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY)
+            ctx.stroke()
+          }
+      }
+
+      if (this.showPanes) {
+        ctx.strokeStyle = this.showPanesOptions.color.hex
+        ctx.lineWidth = this.showPanesOptions.lineWidth
+        for (const pane of panes) {
+          ctx.beginPath()
+          ctx.rect(pane.x, pane.y, pane.width, pane.height)
           ctx.stroke()
         }
       }
