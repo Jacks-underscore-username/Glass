@@ -124,10 +124,12 @@ const runTest = name =>
       return `${type}: ${trace} -> ${event.text()}`
     }
 
-    page.on('console', event => {
+    page.on('console', async event => {
       if (event.type() === 'error') {
         console.error(formatMessage(event))
-        server.stop().then(() => resolve(false))
+        await browser.close()
+        await server.stop()
+        resolve(false)
       } else if (event.type() === 'warn') console.warn(formatMessage(event))
       else if (event.type() === 'info') console.info(formatMessage(event))
       else console.log(formatMessage(event))

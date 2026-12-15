@@ -1,200 +1,6 @@
 import Color from './Color/Color.js'
 
-/**
- * @typedef {{minX:number,minY:number,maxX:number,maxY:number}} Bounds
- *
- * @typedef {string | GlassColorGradient | CanvasGradient} GlassColor
- *
- * @typedef {object} GlassEntryDebug
- * @property {boolean} [hideBounds]
- * @property {boolean} [hideArea]
- *
- * @typedef {object} GlassEntryBase
- *
- * @property {(scale:number)=>any} scale
- * @property {(x:number,y:number)=>any} shift
- * @property {(ctx:CanvasRenderingContext2D)=>any} render
- *
- * @property {Bounds} bounds
- *
- * @property {GlassColor} color
- * @property {number} lineWidth
- * @property {CanvasRenderingContext2D['lineCap']} [lineCap]
- * @property {CanvasRenderingContext2D['lineJoin']} [lineJoin]
- * @property {number} [shadowBlur]
- * @property {string} [shadowColor]
- * @property {number} [shadowOffsetX]
- * @property {number} [shadowOffsetY]
- * @property {number} [layer]
- *
- * @property {any[]} tags
- * @property {number} x
- * @property {number} y
- * @property {number} rotation
- *
- * @property {GlassEntryDebug} [debug]
- *
- *
- * @typedef {object} GlassEntryBaseMouse
- * @property {'ignore'|'passthrough'|'consume'} mouseMode
- * @property {function} hasPoint
- * @property {function} [onClick]
- *
- *
- * @typedef {object} GlassEntryRectArgs
- * @property {'rect'} type
- * @property {number} width
- * @property {number} height
- * @property {'corner' | 'center'} coordinateMode
- *
- *
- * @typedef {GlassEntryBase & GlassEntryBaseMouse & GlassEntryRectArgs} GlassEntryRect
- *
- *
- * @typedef {object} GlassEntryArcArgs
- * @property {'arc'} type
- * @property {number} radius
- * @property {number} startAngle
- * @property {number} endAngle
- *
- *
- * @typedef {GlassEntryBase & GlassEntryBaseMouse & GlassEntryArcArgs} GlassEntryArc
- *
- *
- * @typedef {object} GlassEntryEllipseArgs
- * @property {'ellipse'} type
- * @property {number} radiusX
- * @property {number} radiusY
- * @property {number} startAngle
- * @property {number} endAngle
- *
- *
- * @typedef {GlassEntryBase & GlassEntryBaseMouse & GlassEntryEllipseArgs} GlassEntryEllipse
- *
- *
- * @typedef {object} GlassEntryTextArgs
- * @property {'text'} type
- * @property {'ignore'} mouseMode
- * @property {string} text
- * @property {number} size
- * @property {'top' | 'middle' | 'bottom'} baseline
- * @property {'left' | 'center' | 'right'} alignment
- * @property {string} font
- * @property {number} [maxWidth]
- * @property {number} [maxHeight]
- *
- *
- * @typedef {GlassEntryBase & GlassEntryTextArgs} GlassEntryText
- *
- *
- * @typedef {object} GlassEntryTriangleArgs
- * @property {'triangle'} type
- * @property {number} x1
- * @property {number} y1
- * @property {number} x2
- * @property {number} y2
- * @property {number} x3
- * @property {number} y3
- *
- *
- * @typedef {Omit<GlassEntryBase, 'x' | 'y'> & GlassEntryBaseMouse & GlassEntryTriangleArgs} GlassEntryTriangle
- *
- *
- * @typedef {object} GlassEntryLineArgs
- * @property {'line'} type
- * @property {number} x1
- * @property {number} y1
- * @property {number} x2
- * @property {number} y2
- *
- *
- * @typedef {Omit<GlassEntryBase, 'x' | 'y' | 'rotation'> & GlassEntryBaseMouse & GlassEntryLineArgs} GlassEntryLine
- *
- *
- * @typedef {GlassEntryRect | GlassEntryArc | GlassEntryEllipse | GlassEntryText | GlassEntryTriangle | GlassEntryLine} GlassEntry
- *
- *
- * @typedef {object} GlassColorGradientLinear
- * @property {'linear'} type
- * @property {number} x0
- * @property {number} y0
- * @property {number} x1
- * @property {number} y1
- *
- *
- * @typedef {object} GlassColorGradientRadial
- * @property {'radial'} type
- * @property {number} x0
- * @property {number} y0
- * @property {number} r0
- * @property {number} x1
- * @property {number} y1
- * @property {number} r1
- *
- *
- * @typedef {object} GlassColorGradientConic
- * @property {'conic'} type
- * @property {number} x
- * @property {number} y
- * @property {number} startAngle
- *
- *
- * @typedef {object} GlassColorGradientBase
- * @property {{t:number,color:string}[]} colorStops
- * @property {(t:number,color:string)=>GlassColorGradientBase} addColorStop
- *
- *
- * @typedef {GlassColorGradientBase & (GlassColorGradientLinear | GlassColorGradientRadial | GlassColorGradientConic)} GlassColorGradient
- *
- *
- * @typedef {object} GlassDrawCallOptionsBase
- * @property {GlassColor} color
- * @property {number} [lineWidth] When `lineWidth` is `0` the shape is filled instead of outlined, defaults to `0`.
- * @property {CanvasRenderingContext2D['lineCap']} [lineCap]
- * @property {CanvasRenderingContext2D['lineJoin']} [lineJoin]
- * @property {number} [shadowBlur] Defaults to `0`.
- * @property {string} [shadowColor] A canvas compatible color string.
- * @property {number} [shadowOffsetX] Defaults to `0`. TODO
- * @property {number} [shadowOffsetY] Defaults to `0`. TODO
- * @property {number} [layer] The layer used for rendering order and click events, larger numbers are added last, and so are rendered on top and are the first to be clicked.
- * @property {GlassEntryDebug} [debug]
- *
- *
- * @typedef {GlassDrawCallOptionsBase} GlassDrawCallOptionsNoMouse
- *
- *
- * @typedef {object} GlassDrawCallOptionsMouseProps
- * @property {'ignore'|'passthrough'|'consume'} [mouseMode] `ignore` lets the click through without effect, `passthrough` lets the click through while still triggering click events, `consume` triggers click events and does not let the click through.
- * @property {function} [onClick]
- *
- *
- * @typedef {GlassDrawCallOptionsBase & GlassDrawCallOptionsMouseProps} GlassDrawCallOptions
- *
- * @typedef {{rect:0,arc:0,triangle:0,line:0,ellipse:0,text:0}} SpriteAbleFuncNames
- * @typedef {{ [key in keyof SpriteAbleFuncNames]: Glass[key] }} SpriteAbleFuncMap
- * @typedef {SpriteAbleFuncMap[keyof SpriteAbleFuncMap]} SpriteAbleFunc
- */
-/**
- * @template {SpriteAbleFunc} F
- * @typedef {{ func: F, shapeDefinition: Parameters<F>[0], options: Exclude<Parameters<F>[1], GlassColor>, remove: () => void }} Sprite<F>
- */
-/**
- * @typedef {object} GlassPaneProps
- * @property {'pane'} type
- * @property {(GlassEntry | GlassPane)[]} entries
- * @property {number} x
- * @property {number} y
- * @property {number} width
- * @property {number} height
- * @property {(ctx: CanvasRenderingContext2D) => void} render
- * @property {Bounds} bounds
- * @property {(x: number, y: number) => void} shift
- * @property {(scale: number) => void} scale
- * @property {(x: number, y: number) => boolean} containsPoint
- * @property {() => Bounds[]} getAllBounds
- *
- * @typedef {GlassPaneProps & SpriteAbleFuncMap} GlassPane
- */
+/** @import { GlassColor, GlassDrawCallOptions, GlassDrawCallOptionsNoMouse, GlassEntry, Bounds, GlassEntryPane, SpriteAbleFunc, SpriteAbleFuncNames, Sprite, GlassColorGradient, GlassColorGradientBase, GlassEntryRect, GlassEntryArc, GlassEntryEllipse, GlassEntryText, GlassEntryTriangle, GlassEntryLine } from './types.d.js' */
 
 /**
  * @template {(GlassColor | GlassDrawCallOptions) | (GlassColor | GlassDrawCallOptionsNoMouse)} T
@@ -584,12 +390,9 @@ export class Glass {
   /** @type {GlassEntry[]} */
   _renderStack = []
 
-  /** @type {GlassPane[]} */
-  _panes = []
-
   /**
    * @template {SpriteAbleFunc} F
-   * @param {GlassPane} pane
+   * @param {GlassEntryPane} pane
    * @param {F} func
    * @returns {F}
    */
@@ -611,60 +414,32 @@ export class Glass {
     return wrapped.bind(this)
   }
 
+  /** @type {GlassEntryPane[]} */
+  _panes = []
+
   /**
    * @param {number} x
    * @param {number} y
    * @param {number} width
    * @param {number} height
-   * @returns {GlassPane}
+   * @returns {GlassEntryPane}
    */
   createPane(x, y, width, height) {
-    /** @type {GlassPane} */
-    // @ts-expect-error
+    const parent = this
+    /** @type {Omit<GlassEntryPane,keyof SpriteAbleFuncNames>} */
     const pane = {
       type: 'pane',
       x,
       y,
       width,
       height,
-      bounds: { minX: x, minY: y, maxX: x + width, maxY: y + height },
       entries: [],
-      getAllBounds() {
-        return this.entries.flatMap(entry => {
-          if (entry.type === 'pane') return entry.getAllBounds()
-          const bounds = entry.bounds
-          console.log(bounds)
-          return bounds
-        })
-      },
-      containsPoint(x, y) {
-        return isPointInRect(x, y, this.x, this.y, this.width, this.height, 0, 'corner')
-      },
-      shift(x, y) {
-        this.x += x
-        this.y += y
-        shiftBounds(x, y, this.bounds)
-      },
-      scale(scale) {
-        this.x *= scale
-        this.y *= scale
-        this.width *= scale
-        this.height *= scale
-        scaleBounds(scale, this.bounds)
-      },
-      render(ctx) {
-        const bounds = createBounds()
-        for (const entry of this.entries) addBounds(bounds, entry.bounds)
-
-        const scale = Math.min(this.width / (bounds.maxX - bounds.minX), this.height / (bounds.maxY - bounds.minY))
-
-        for (const entry of this.entries) {
-          entry.shift(-bounds.minX, -bounds.minY)
-          entry.scale(scale)
-          entry.shift(this.x, this.y)
-          entry.render(ctx)
-        }
-        this.entries.splice(0)
+      bounds: { minX: x, minY: y, maxX: x + width, maxY: y + height },
+      panes: [],
+      createPane(x, y, width, height) {
+        const result = parent.createPane(x, y, width, height)
+        this.panes.push(parent._panes.splice(parent._panes.length - 1, 1)[0])
+        return result
       }
     }
     for (const key of /** @type {(keyof SpriteAbleFuncNames)[]} */ ([
@@ -676,17 +451,9 @@ export class Glass {
       'line'
     ]) /** @ts-expect-error */)
       pane[key] = this._wrapSpriteAbleFuncForPane(pane, this[key])
-    this.on('beforeRender', () => {
-      pane.x = x
-      pane.y = y
-      pane.width = width
-      pane.height = height
-      pane.bounds.minX = x
-      pane.bounds.minY = y
-      pane.bounds.maxX = x + width
-      pane.bounds.maxY = y + height
-    })
+    // @ts-expect-error
     this._panes.push(pane)
+    // @ts-expect-error
     return pane
   }
 
@@ -788,9 +555,6 @@ export class Glass {
       canvas.height = parentSize.height
     }
 
-    const renderStack = this._renderStack
-    const panes = this._panes
-
     if (canvas.width !== this._lastSize.width || canvas.height !== this._lastSize.height) {
       this._lastSize.width = canvas.width
       this._lastSize.height = canvas.height
@@ -800,7 +564,7 @@ export class Glass {
       listener({
         canvas,
         ctx,
-        renderStack,
+        renderstack: this._renderStack,
         canvasWidth: canvas.width,
         canvasHeight: canvas.height
       })
@@ -812,15 +576,8 @@ export class Glass {
         let minY = Number.POSITIVE_INFINITY
         let maxX = Number.NEGATIVE_INFINITY
         let maxY = Number.NEGATIVE_INFINITY
-        for (const entry of renderStack) {
+        for (const entry of [...this._renderStack, ...this._panes]) {
           const bounds = entry.bounds
-          minX = Math.min(minX, bounds.minX)
-          minY = Math.min(minY, bounds.minY)
-          maxX = Math.max(maxX, bounds.maxX)
-          maxY = Math.max(maxY, bounds.maxY)
-        }
-        for (const pane of panes) {
-          const bounds = pane.bounds
           minX = Math.min(minX, bounds.minX)
           minY = Math.min(minY, bounds.minY)
           maxX = Math.max(maxX, bounds.maxX)
@@ -834,23 +591,43 @@ export class Glass {
         this.viewportHeight = maxY - minY
       }
 
-      renderStack.sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0))
+      const stack = this._renderStack
+
+      /**
+       * @param {GlassEntry[]} stack
+       * @param {GlassEntryPane} pane
+       */
+      const func = (stack, pane) => {
+        for (const subPane of pane.panes) func(pane.entries, subPane)
+
+        const bounds = createBounds()
+        for (const entry of pane.entries) addBounds(bounds, entry.bounds)
+        const scale = Math.min(pane.width / (bounds.maxX - bounds.minX), pane.height / (bounds.maxY - bounds.minY))
+        for (const entry of pane.entries) {
+          entry.shift(-bounds.minX, -bounds.minY)
+          entry.scale(scale)
+          entry.shift(pane.x, pane.y)
+        }
+        stack.push(...pane.entries)
+      }
+      for (const pane of this._panes) func(stack, pane)
+      this._panes.splice(0)
+
       const scale = Math.min(canvas.width / this.viewportWidth, canvas.height / this.viewportHeight)
       const shiftX = this.viewportWidth / 2 - this.viewportX
       const shiftY = this.viewportHeight / 2 - this.viewportY
-
-      for (const entry of renderStack) entry.shift(shiftX, shiftY)
-      for (const pane of panes) pane.shift(shiftX, shiftY)
-
-      for (const entry of renderStack) entry.scale(scale)
-      for (const pane of panes) pane.scale(scale)
-
       const offsetX = (canvas.width - this.viewportWidth * scale) / 2
       const offsetY = (canvas.height - this.viewportHeight * scale) / 2
 
+      stack.sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0))
+
+      for (const entry of stack) entry.shift(shiftX, shiftY)
+
+      for (const entry of stack) entry.scale(scale)
+
       ctx.fillStyle = this.backgroundColor
       ctx.fillRect(offsetX, offsetY, this.viewportWidth * scale, this.viewportHeight * scale)
-      for (const entry of renderStack) {
+      for (const entry of stack) {
         if (typeof entry.color === 'object' && entry.color !== null && 'type' in entry.color) {
           const color = entry.color
           let grad
@@ -885,10 +662,7 @@ export class Glass {
         entry.shift(offsetX, offsetY)
         entry.render(ctx)
       }
-      for (const pane of panes) {
-        pane.shift(offsetX, offsetY)
-        pane.render(ctx)
-      }
+
       ctx.shadowBlur = 0
       ctx.fillStyle = this.outsideColor
       ctx.fillRect(0, 0, offsetX, canvas.height)
@@ -899,7 +673,7 @@ export class Glass {
         listener({
           canvas,
           ctx,
-          renderStack,
+          renderStack: this._renderStack,
           scale,
           shiftX,
           shiftY,
@@ -916,7 +690,7 @@ export class Glass {
         canvasHeight: canvas.height,
         offsetX,
         offsetY,
-        renderStack
+        renderStack: this._renderStack
       })
 
       if (this.showAreas) {
@@ -932,7 +706,7 @@ export class Glass {
             const lastRender = this._lastRender
             x = (x * lastRender.canvasWidth) / this.canvas.width
             y = (y * lastRender.canvasHeight) / this.canvas.height
-            for (const entry of renderStack.filter(entry => isClickableEntry(entry))) {
+            for (const entry of this._renderStack.filter(entry => isClickableEntry(entry))) {
               if (
                 x >= entry.bounds.minX &&
                 x <= entry.bounds.maxX &&
@@ -958,7 +732,7 @@ export class Glass {
       if (this.showBounds) {
         ctx.strokeStyle = this.showBoundsOptions.color.hex
         ctx.lineWidth = this.showBoundsOptions.lineWidth
-        for (const entry of renderStack) {
+        for (const entry of this._renderStack) {
           if (entry.debug?.hideBounds) continue
           ctx.beginPath()
           ctx.rect(
@@ -967,22 +741,6 @@ export class Glass {
             entry.bounds.maxX - entry.bounds.minX,
             entry.bounds.maxY - entry.bounds.minY
           )
-          ctx.stroke()
-        }
-        for (const pane of panes)
-          for (const bounds of pane.getAllBounds()) {
-            ctx.beginPath()
-            ctx.rect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY)
-            ctx.stroke()
-          }
-      }
-
-      if (this.showPanes) {
-        ctx.strokeStyle = this.showPanesOptions.color.hex
-        ctx.lineWidth = this.showPanesOptions.lineWidth
-        for (const pane of panes) {
-          ctx.beginPath()
-          ctx.rect(pane.x, pane.y, pane.width, pane.height)
           ctx.stroke()
         }
       }
