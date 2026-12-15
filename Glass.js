@@ -1,6 +1,6 @@
 import Color from './Color/Color.js'
 
-/** @import { GlassColor, GlassDrawCallOptions, GlassDrawCallOptionsNoMouse, GlassEntry, Bounds, GlassEntryPane, SpriteAbleFunc, SpriteAbleFuncNames, Sprite, GlassColorGradient, GlassColorGradientBase, GlassEntryRect, GlassEntryArc, GlassEntryEllipse, GlassEntryText, GlassEntryTriangle, GlassEntryLine } from './types.d.js' */
+/** @import { GlassColor, GlassDrawCallOptions, GlassDrawCallOptionsNoMouse, GlassEntry, Bounds, GlassPane, SpriteAbleFunc, SpriteAbleFuncNames, Sprite, GlassColorGradient, GlassColorGradientBase, GlassEntryRect, GlassEntryArc, GlassEntryEllipse, GlassEntryText, GlassEntryTriangle, GlassEntryLine } from './types.d.js' */
 
 /**
  * @template {(GlassColor | GlassDrawCallOptions) | (GlassColor | GlassDrawCallOptionsNoMouse)} T
@@ -392,7 +392,7 @@ export class Glass {
 
   /**
    * @template {SpriteAbleFunc} F
-   * @param {GlassEntryPane} pane
+   * @param {GlassPane} pane
    * @param {F} func
    * @returns {F}
    */
@@ -414,7 +414,7 @@ export class Glass {
     return wrapped.bind(this)
   }
 
-  /** @type {GlassEntryPane[]} */
+  /** @type {GlassPane[]} */
   _panes = []
 
   /**
@@ -422,11 +422,11 @@ export class Glass {
    * @param {number} y
    * @param {number} width
    * @param {number} height
-   * @returns {GlassEntryPane}
+   * @returns {GlassPane}
    */
   createPane(x, y, width, height) {
     const parent = this
-    /** @type {Omit<GlassEntryPane,keyof SpriteAbleFuncNames>} */
+    /** @type {Omit<GlassPane,keyof SpriteAbleFuncNames>} */
     const pane = {
       type: 'pane',
       x,
@@ -570,7 +570,7 @@ export class Glass {
       })
 
     // If the renderStack is empty trying to render will crash…
-    if (this._renderStack.length) {
+    if (this._renderStack.length || this._panes.length) {
       if (this.viewportMode === 'auto') {
         let minX = Number.POSITIVE_INFINITY
         let minY = Number.POSITIVE_INFINITY
@@ -595,7 +595,7 @@ export class Glass {
 
       /**
        * @param {GlassEntry[]} stack
-       * @param {GlassEntryPane} pane
+       * @param {GlassPane} pane
        */
       const func = (stack, pane) => {
         for (const subPane of pane.panes) func(pane.entries, subPane)

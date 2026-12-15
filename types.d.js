@@ -110,18 +110,18 @@
  *
  * @typedef {Omit<GlassEntryBase, 'x' | 'y' | 'rotation'> & GlassEntryBaseMouse & GlassEntryLineArgs} GlassEntryLine
  *
- * @typedef {object} GlassEntryPaneProps
+ * @typedef {object} GlassPaneProps
  * @property {'pane'} type
  * @property {number} x
  * @property {number} y
  * @property {number} width
  * @property {number} height
  * @property {GlassEntry[]} entries
- * @property {GlassEntryPane[]} panes
+ * @property {GlassPane[]} panes
  * @property {Bounds} bounds
  * @property {Glass['createPane']} createPane
  *
- * @typedef {GlassEntryPaneProps & { [key in keyof SpriteAbleFuncNames]: SpriteAbleFuncMap[key] }} GlassEntryPane
+ * @typedef {GlassPaneProps & { [key in keyof SpriteAbleFuncNames]: SpriteAbleFuncMap[key] }} GlassPane
  *
  *
  * @typedef {GlassEntryRect | GlassEntryArc | GlassEntryEllipse | GlassEntryText | GlassEntryTriangle | GlassEntryLine} GlassEntry
