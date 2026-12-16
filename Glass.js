@@ -571,26 +571,6 @@ export class Glass {
 
     // If the renderStack is empty trying to render will crash…
     if (this._renderStack.length || this._panes.length) {
-      if (this.viewportMode === 'auto') {
-        let minX = Number.POSITIVE_INFINITY
-        let minY = Number.POSITIVE_INFINITY
-        let maxX = Number.NEGATIVE_INFINITY
-        let maxY = Number.NEGATIVE_INFINITY
-        for (const entry of [...this._renderStack, ...this._panes]) {
-          const bounds = entry.bounds
-          minX = Math.min(minX, bounds.minX)
-          minY = Math.min(minY, bounds.minY)
-          maxX = Math.max(maxX, bounds.maxX)
-          maxY = Math.max(maxY, bounds.maxY)
-        }
-        if (Number.isNaN(minX + minY + maxX + maxY)) throw new Error('Invalid bounds on renderstack item.')
-        if (minX === Number.POSITIVE_INFINITY) minX = minY = maxX = maxY = 0
-        this.viewportX = (minX + maxX) / 2
-        this.viewportY = (minY + maxY) / 2
-        this.viewportWidth = maxX - minX
-        this.viewportHeight = maxY - minY
-      }
-
       const stack = this._renderStack
 
       /**
@@ -612,6 +592,26 @@ export class Glass {
       }
       for (const pane of this._panes) func(stack, pane)
       this._panes.splice(0)
+
+      if (this.viewportMode === 'auto') {
+        let minX = Number.POSITIVE_INFINITY
+        let minY = Number.POSITIVE_INFINITY
+        let maxX = Number.NEGATIVE_INFINITY
+        let maxY = Number.NEGATIVE_INFINITY
+        for (const entry of this._renderStack) {
+          const bounds = entry.bounds
+          minX = Math.min(minX, bounds.minX)
+          minY = Math.min(minY, bounds.minY)
+          maxX = Math.max(maxX, bounds.maxX)
+          maxY = Math.max(maxY, bounds.maxY)
+        }
+        if (Number.isNaN(minX + minY + maxX + maxY)) throw new Error('Invalid bounds on renderstack item.')
+        if (minX === Number.POSITIVE_INFINITY) minX = minY = maxX = maxY = 0
+        this.viewportX = (minX + maxX) / 2
+        this.viewportY = (minY + maxY) / 2
+        this.viewportWidth = maxX - minX
+        this.viewportHeight = maxY - minY
+      }
 
       const scale = Math.min(canvas.width / this.viewportWidth, canvas.height / this.viewportHeight)
       const shiftX = this.viewportWidth / 2 - this.viewportX
